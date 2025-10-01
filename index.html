@@ -13,20 +13,18 @@
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: #f5f5f5;
             min-height: 100vh;
-            color: #ffffff;
+            color: #333;
             padding: 20px;
         }
 
         .container {
-            max-width: 1200px;
+            max-width: 800px;
             margin: 0 auto;
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            border-radius: 20px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
             overflow: hidden;
         }
 
@@ -91,56 +89,50 @@
         }
 
         button {
-            background: linear-gradient(45deg, #667eea, #764ba2);
+            background: #007bff;
             color: white;
             border: none;
-            padding: 15px 30px;
-            margin: 10px;
-            border-radius: 50px;
-            font-size: 1.2em;
-            font-weight: 600;
+            padding: 12px 24px;
+            margin: 8px;
+            border-radius: 5px;
+            font-size: 1em;
+            font-weight: 500;
             cursor: pointer;
-            transition: all 0.3s ease;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
         }
 
         button:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-            background: linear-gradient(45deg, #764ba2, #667eea);
+            background: #0056b3;
         }
 
         button:disabled {
-            opacity: 0.5;
+            background: #ccc;
             cursor: not-allowed;
-            transform: none;
         }
 
         .video-section {
-            background: rgba(0, 0, 0, 0.3);
-            border-radius: 15px;
-            padding: 25px;
-            margin-top: 30px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+            border: 1px solid #ddd;
         }
 
-        #remoteVideo, #frameImg {
+        #remoteVideo {
             width: 100%;
-            max-height: 70vh;
-            border-radius: 10px;
+            max-height: 60vh;
+            border-radius: 5px;
             background: #000;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
             object-fit: contain;
         }
 
         .instructions {
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 10px;
-            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            padding: 15px;
             margin-top: 20px;
-            border-left: 4px solid #667eea;
+            border-left: 3px solid #007bff;
             text-align: left;
+            font-size: 0.9em;
         }
 
         @media (max-width: 768px) {
@@ -153,28 +145,24 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>🖥️ Desktop Screen Share</h1>
-            <p>Automatic WebRTC connection (DataChannel JPEG streaming)</p>
-            <div class="status status-disconnected" id="status">Ready to Connect</div>
+            <h1>Screen Share</h1>
+            <p>WebRTC Desktop Streaming</p>
+            <div class="status status-disconnected" id="status">Ready</div>
         </div>
 
         <div class="main-content">
             <div class="controls">
-                <button id="startBtn" onclick="startScreenShare()">🚀 Start Screen Share</button>
-                <button id="stopBtn" onclick="stopScreenShare()" disabled>⏹️ Stop</button>
+                <button id="startBtn" onclick="startScreenShare()">Start</button>
+                <button id="stopBtn" onclick="stopScreenShare()" disabled>Stop</button>
             </div>
 
             <div class="video-section">
-                <img id="frameImg" alt="Screen Stream" />
-                <video id="remoteVideo" autoplay playsinline controls style="display:none"></video>
+                <video id="remoteVideo" autoplay playsinline muted></video>
             </div>
 
             <div class="instructions">
-                <h4>📝 How it works:</h4>
-                <p>1. Click "Start Screen Share" to begin automatic connection</p>
-                <p>2. WebRTC will automatically negotiate the connection</p>
-                <p>3. Your desktop will appear in the video player above</p>
-                <p>4. Click "Stop" to end the session</p>
+                <h4>How it works:</h4>
+                <p>Click "Start" to begin screen sharing. Your desktop will appear above. Click "Stop" to end.</p>
             </div>
         </div>
     </div>
@@ -185,10 +173,6 @@
         const startBtn = document.getElementById('startBtn');
         const stopBtn = document.getElementById('stopBtn');
         const remoteVideo = document.getElementById('remoteVideo');
-        const frameImg = document.getElementById('frameImg');
-        let framesThisSecond = 0;
-        let lastFpsTime = performance.now();
-        let lastObjectUrl = null;
 
         const rtcConfiguration = {
             iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
@@ -207,56 +191,18 @@
                 // Create peer connection
                 peerConnection = new RTCPeerConnection(rtcConfiguration);
                 
-                // Handle remote stream (unused for now)
+                // Handle incoming video stream
                 peerConnection.ontrack = (event) => {
+                    console.log('[client] Received video track');
                     remoteVideo.srcObject = event.streams[0];
-                    remoteVideo.style.display = 'none';
-                };
-
-                // Handle incoming DataChannel for frames
-                peerConnection.ondatachannel = (ev) => {
-                    const channel = ev.channel;
-                    if (channel.label !== 'frames') return;
-
-                    updateStatus('Connected - Receiving Frames', 'status-connected');
+                    updateStatus('Connected', 'status-connected');
                     stopBtn.disabled = false;
-
-                    channel.binaryType = 'arraybuffer';
-                    channel.onmessage = (e) => {
-                        const data = e.data; // ArrayBuffer
-                        // Create a Blob and object URL for the JPEG bytes
-                        const blob = new Blob([data], { type: 'image/jpeg' });
-                        const url = URL.createObjectURL(blob);
-
-                        // Revoke previous URL to avoid leaks
-                        if (lastObjectUrl) URL.revokeObjectURL(lastObjectUrl);
-                        lastObjectUrl = url;
-                        frameImg.src = url;
-
-                        // FPS count
-                        framesThisSecond++;
-                        const now = performance.now();
-                        if (now - lastFpsTime >= 1000) {
-                            const fps = framesThisSecond;
-                            framesThisSecond = 0;
-                            lastFpsTime = now;
-                            console.log(`[client] FPS: ${fps}`);
-                        }
-                    };
-
-                    channel.onclose = () => {
-                        console.log('[client] frames channel closed');
-                    };
-
-                    channel.onerror = (err) => {
-                        console.error('[client] frames channel error', err);
-                    }
                 };
 
                 // Handle connection state
                 peerConnection.onconnectionstatechange = () => {
                     if (peerConnection.connectionState === 'failed') {
-                        updateStatus('Connection Failed', 'status-disconnected');
+                        updateStatus('Failed', 'status-disconnected');
                         resetUI();
                     }
                 };
@@ -280,7 +226,7 @@
 
             } catch (error) {
                 console.error('Error:', error);
-                updateStatus('Connection Error', 'status-disconnected');
+                updateStatus('Error', 'status-disconnected');
                 resetUI();
             }
         }
@@ -295,14 +241,9 @@
 
         function resetUI() {
             remoteVideo.srcObject = null;
-            if (lastObjectUrl) {
-                URL.revokeObjectURL(lastObjectUrl);
-                lastObjectUrl = null;
-            }
-            frameImg.src = '';
             startBtn.disabled = false;
             stopBtn.disabled = true;
-            updateStatus('Ready to Connect', 'status-disconnected');
+            updateStatus('Ready', 'status-disconnected');
         }
     </script>
 </body>
